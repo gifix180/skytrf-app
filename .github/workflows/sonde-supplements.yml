@@ -1,0 +1,28 @@
+name: Sonde supplémentés (essai)
+# 11/12/2026 : où le PMU range-t-il l'information « supplémenté » ? Une seule exécution, lancée à la main.
+# Code et données dans le dépôt privé ; journal muet ici.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  sonde:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Lire le dépôt privé
+        env: {SKYTRF_TOKEN: "${{ secrets.SKYTRF_TOKEN }}"}
+        run: |
+          git clone -q --depth 1 "https://x-access-token:${SKYTRF_TOKEN}@github.com/gifix180/SkyTrf.git" prive > /dev/null 2>&1 || { echo "::error::lecture refusée"; exit 1; }
+          git clone -q --depth 1 --branch donnees-sonde-supplements "https://x-access-token:${SKYTRF_TOKEN}@github.com/gifix180/SkyTrf.git" donnees > /dev/null 2>&1 || { echo "::error::branche illisible"; exit 1; }
+          echo "dépôt privé lu"
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - name: Sonde (résultat privé)
+        run: |
+          cd donnees
+          git config user.name "hgb-bot"; git config user.email "hgb-bot@users.noreply.github.com"
+          python ../prive/tools/sonde/supplements_sonde.py sorties/$(date -u +%Y%m%dT%H%M) > journal.log 2>&1 || true
+          git add -A && (git commit -q -m "Sonde supplémentés" > /dev/null 2>&1 || true)
+          git push -q origin HEAD:donnees-sonde-supplements > /dev/null 2>&1 || { echo "::error::écriture refusée"; exit 1; }
+          echo "sonde écrite"
